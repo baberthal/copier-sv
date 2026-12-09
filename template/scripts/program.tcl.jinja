@@ -1,0 +1,23 @@
+if { $argc < 1 } {
+    puts "Usage: vivado -mode batch -source program.tcl -tclargs <bitstream_path>"
+    exit 1
+}
+
+set bit_file [lindex $argv 0]
+
+open_hw_manager
+connect_hw_server -allow_non_jtag
+open_hw_target
+
+set device [lindex [get_hw_devices] 0]
+current_hw_device $device
+refresh_hw_device -update_hw_probes false $device
+
+set_property PROGRAM.FILE $bit_file $device
+program_hw_devices $device
+
+close_hw_target
+disconnect_hw_server
+close_hw_manager
+puts "Successfully programmed $bit_file"
+

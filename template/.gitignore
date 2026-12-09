@@ -1,0 +1,9 @@
+build/
+*.fst
+*.vcd
+*.vvp
+*.log
+*.jou
+*.str
+.Xil/
+

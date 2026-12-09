@@ -1,0 +1,28 @@
+_subdirectory: template
+
+project_name:
+  type: str
+  help: Project name (e.g., mips-cpu)
+
+top_module:
+  type: str
+  default: "{{ project_name.lower().replace('-', '_').replace(' ', '_') }}"
+  help: Top-level SystemVerilog module name
+
+board:
+  type: str
+  choices:
+    - tang_nano_20k
+    - arty_a7_100t
+    - sim_only
+  default: tang_nano_20k
+  help: Target FPGA board (or simulation-only)
+
+_exclude:
+  - "{% if board != 'tang_nano_20k' %}constraints/tang_nano_20k.cst{% endif %}"
+  - "{% if board != 'arty_a7_100t' %}constraints/arty_a7_100t.xdc{% endif %}"
+  - "{% if board != 'arty_a7_100t' %}scripts{% endif %}"
+
+_tasks:
+  - "git init"
+  - "git add ."

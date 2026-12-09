@@ -1,0 +1,74 @@
+top       := "{{ top_module }}"
+{% raw -%}
+tb        := "tb_" + top
+filelist  := "files.f"
+build_dir := "build"
+wave      := build_dir + "/" + tb + ".fst"
+
+verilator := "verilator"
+vflags    := "--binary --trace-fst --Wall --timescale 1ns/1ps -j 0"
+
+default:
+    @just --list
+
+# Run Verilator simulation
+sim target=tb:
+    mkdir -p {{build_dir}}
+    {{verilator}} {{vflags}} --top-module {{target}} -f {{filelist}} tb/{{target}}.sv -Mdir {{build_dir}}/obj_dir
+    ./{{build_dir}}/obj_dir/V{{target}} +wave={{build_dir}}/{{target}}.fst
+
+# Lint RTL with Verilator
+lint:
+    {{verilator}} --lint-only --Wall --timescale 1ns/1ps -f {{filelist}}
+
+# Run Icarus Verilog simulation
+iverilog target=tb:
+    mkdir -p {{build_dir}}
+    iverilog -g2012 -o {{build_dir}}/{{target}}.vvp -f {{filelist}} tb/{{target}}.sv
+    vvp {{build_dir}}/{{target}}.vvp
+
+# Open waveform in GTKWave
+wave target=tb:
+    gtkwave {{build_dir}}/{{target}}.fst &
+{% endraw -%}
+{% if board == 'tang_nano_20k' -%}
+{% raw %}
+# Synthesize, place-and-route, and pack bitstream (open-source Gowin flow)
+bit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p {{build_dir}}
+    srcs=$(cat {{filelist}})
+    yosys -p "read_verilog -sv ${srcs}; synth_gowin -top {{top}} -json {{build_dir}}/{{top}}.json"
+    nextpnr-himbaechel --json {{build_dir}}/{{top}}.json --write {{build_dir}}/{{top}}_pnr.json \
+        --device GW2AR-LV18QN88C8/I7 \
+        --vopt family=GW2A-18C \
+        --vopt cst=constraints/tang_nano_20k.cst
+    gowin_pack -d GW2A-18C -o {{build_dir}}/{{top}}.fs {{build_dir}}/{{top}}_pnr.json
+
+# Flash bitstream to Tang Nano 20K SRAM (volatile, fast)
+flash: bit
+    openFPGALoader -b tangnano20k {{build_dir}}/{{top}}.fs
+
+# Flash bitstream to Tang Nano 20K SPI Flash (persistent)
+flash-persist: bit
+    openFPGALoader -b tangnano20k -f {{build_dir}}/{{top}}.fs
+{% endraw -%}
+{% elif board == 'arty_a7_100t' -%}
+{% raw %}
+# Build bitstream via headless Vivado
+bit:
+    mkdir -p {{build_dir}}/vivado
+    vivado -mode batch -source scripts/build.tcl -tclargs {{top}} xc7a100tcsg324-1
+
+# Flash bitstream to Arty A7-100T via headless Vivado
+flash:
+    vivado -mode batch -source scripts/program.tcl -tclargs {{build_dir}}/vivado/{{top}}.bit
+{% endraw -%}
+{% endif -%}
+{% raw %}
+# Remove build artifacts and logs
+clean:
+    rm -rf {{build_dir}} *.log *.jou *.str .Xil
+{% endraw -%}
+

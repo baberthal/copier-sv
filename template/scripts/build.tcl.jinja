@@ -1,0 +1,46 @@
+if { $argc < 2 } {
+    puts "Usage: vivado -mode batch -source build.tcl -tclargs <top_module> <fpga_part>"
+    exit 1
+}
+
+set top_module [lindex $argv 0]
+set fpga_part  [lindex $argv 1]
+set out_dir    "build/vivado"
+
+file mkdir $out_dir
+
+# Read SystemVerilog sources listed in files.f
+set fp [open "files.f" r]
+set file_list [split [read $fp] "\n"]
+close $fp
+
+foreach line $file_list {
+    set trimmed [string trim $line]
+    if { $trimmed ne "" && ![string match "#*" $trimmed] && ![string match "//*" $trimmed] } {
+        read_verilog -sv $trimmed
+    }
+}
+
+# Read XDC constraints
+read_xdc "constraints/arty_a7_100t.xdc"
+
+# Synthesize
+synth_design -top $top_module -part $fpga_part
+write_checkpoint -force "$out_dir/post_synth.dcp"
+report_utilization -file "$out_dir/post_synth_util.rpt"
+
+# Implement (Place & Route)
+opt_design
+place_design
+phys_opt_design
+write_checkpoint -force "$out_dir/post_place.dcp"
+
+route_design
+write_checkpoint -force "$out_dir/post_route.dcp"
+report_timing_summary -file "$out_dir/post_route_timing.rpt"
+report_utilization -file "$out_dir/post_route_util.rpt"
+
+# Generate Bitstream
+write_bitstream -force "$out_dir/${top_module}.bit"
+puts "Bitstream written to $out_dir/${top_module}.bit"
+
