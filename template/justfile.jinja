@@ -39,7 +39,7 @@ bit:
     set -euo pipefail
     mkdir -p {{build_dir}}
     srcs=$(cat {{filelist}})
-    yosys -p "read_verilog -sv ${srcs}; synth_gowin -top {{top}} -json {{build_dir}}/{{top}}.json"
+    yosys -p "read_verilog -sv ${srcs}; synth_gowin -family gw2a -top {{top}} -json {{build_dir}}/{{top}}.json"
     nextpnr-himbaechel --json {{build_dir}}/{{top}}.json --write {{build_dir}}/{{top}}_pnr.json \
         --device GW2AR-LV18QN88C8/I7 \
         --vopt family=GW2A-18C \
